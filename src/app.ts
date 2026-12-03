@@ -4,7 +4,8 @@ import type { Request,Response,RequestHandler } from "express";
 // import {globalError_Middleware} from "./middleware/error_middleware.ts";
 import { global_errorHandler } from "./middleware/response_hanlder.ts";
 import express from "express";
-
+import helmet from "helmet";
+import rateLimit from "express-rate-limit";
 import {product_route} from "./module/product/product_route.ts"
 import {cat_route} from "./module/category&collection/category_route.ts"
 import {auth_route} from "./module/user/auth_route.ts";
@@ -20,7 +21,22 @@ import { city_route } from "./module/order_Dependencies/city/city_route.ts";
 const app = express();
 const port = process.env.PORT;
 
-app.use(cors());
+//////////////////////security
+app.use(cors({
+  origin: process.env.FRONTEND_URL, 
+  credentials: true,
+}));
+app.use(helmet());
+const limiter = rateLimit({
+  windowMs: 15 * 60 * 1000, 
+  max: 100,                  
+  standardHeaders: true,   
+  legacyHeaders: false,
+  message: { error: 'Too many requests, please try again later.' },
+});
+app.use(limiter);
+/////////////////////////
+
 app.use(express.json());
 app.use("/uploads/product", express.static("src/uploads/product"));
 
