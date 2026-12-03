@@ -5,6 +5,7 @@ import type { Request,Response,RequestHandler } from "express";
 import { global_errorHandler } from "./middleware/response_hanlder.ts";
 import express from "express";
 import helmet from "helmet";
+import cookieParser from 'cookie-parser';
 import rateLimit from "express-rate-limit";
 import {product_route} from "./module/product/product_route.ts"
 import {cat_route} from "./module/category&collection/category_route.ts"
@@ -19,6 +20,7 @@ import { province_route } from "./module/order_Dependencies/province/province_ro
 import { city_route } from "./module/order_Dependencies/city/city_route.ts";
 
 const app = express();
+app.use(cookieParser());
 const port = process.env.PORT;
 
 //////////////////////security
@@ -35,12 +37,13 @@ const limiter = rateLimit({
   message: { error: 'Too many requests, please try again later.' },
 });
 app.use(limiter);
+
 /////////////////////////
 
 app.use(express.json());
 app.use("/uploads/product", express.static("src/uploads/product"));
 
-app.use("/",auth_route);
+app.use("/auth",auth_route);
 app.use("/user",user_route);
 app.use("/category",cat_route);
 app.use("/product",product_route);

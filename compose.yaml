@@ -13,17 +13,30 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  redis:                                  
+    image: redis:7-alpine
+    container_name: scent-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes    
+
   scent_backend:
     build: .
     container_name: scent-backend
     restart: unless-stopped
     depends_on:
       - scent_db
+      - redis
     environment:
       DATABASE_URL: "postgresql://postgres:1234@db:5432/scent-db?schema=public"
+      REDIS_URL: "redis://redis:6379"
       PORT: "3000"
     ports:
       - "127.0.0.1:3000:3000"
 
 volumes:
   postgres_data:
+  redis_data:                             

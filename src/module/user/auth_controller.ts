@@ -146,20 +146,68 @@ const Login_Request = async(req:Request,res:Response)=>{
 const Login_Completation = async(req:Request,res:Response)=>{
     const {phoneNumber,otpCode} = req.body;
     const data = await LoginChecker(phoneNumber,otpCode);
-    sendSuccess(res,data,{statusCode:200,message:"Login done successfully",redirect:"/home"});
+    const { refreshToken, ...safeData } = data;
+
+    res.cookie('refreshToken', refreshToken, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: '/auth/refresh',
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+    });
+
+    sendSuccess(res, safeData, {
+        statusCode: 200,
+        message: "Login done successfully",
+        redirect: "/home"
+    });
 }
 
-const refreshAccessToken = async(req:Request,res:Response)=>{
-    const {refreshToken} = req.body;
-    const data = await refresh_Token(refreshToken);
+export const refreshAccessToken = async (req: Request, res: Response) => {
+    const refToken = req.cookies?.refreshToken;
+    if (!refToken) throw new AppError("Refresh token missing", 401, "REFRESHTOKEN_MISSING");
+    
+    const data = await refresh_Token(refToken);
+    const { refreshToken: newRefresh, ...safeData } = data!;
 
-     sendSuccess(res,data);
-}
+    res.cookie('refreshToken', newRefresh, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: '/auth/refresh',
+        maxAge: 7 * 24 * 60 * 60 * 1000, //7d
+    });
+
+    sendSuccess(res, safeData);
+};
+
+export const Logout = async (req: Request, res: Response) => {
+    const refToken = req.cookies?.refreshToken;
+
+    if (refToken) {
+        const hashed = hash_refreshToken(refToken);
+        await prisma.refreshToken.updateMany({
+            where: { refreshToken: hashed },
+            data: { expiresAt: new Date(0) },
+        });
+    }
+
+    res.clearCookie('refreshToken', {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'strict',
+        path: '/api/auth/refresh',
+    });
+
+    sendSuccess(res, {}, { statusCode: 200, message: "Logged out successfully" });
+};
+
 
 
 export default {
      Login_Request,
      Login_Completation,
-     refreshAccessToken
+     refreshAccessToken,
+     Logout
 
 }
