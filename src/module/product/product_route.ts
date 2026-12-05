@@ -2,7 +2,7 @@ import express from "express";
 const product_route = express.Router();
 
 import { productImage_Uploader } from "../../util/file.util.ts";
-import product_controller from "./product_controller.ts";
+import product_controller from "./product_controller_redis.ts";
 import { validate } from "../../middleware/response_hanlder.ts";
 import { optionalAuthenticate,authenticate } from "../../middleware/authenticate.ts";
 import { 

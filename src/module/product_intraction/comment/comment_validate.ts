@@ -1,7 +1,7 @@
 import z from "zod";
 
 
-const commentIdParams = z.object({commentId:z.string().uuid().min(1)});
+const commentIdParams = z.object({commentId:z.string().uuid().min(1).refine((v)=> ![":commentId",""].includes(v),"bad request,please fill feild")});
 
 export const commentIdSchema = {params:commentIdParams};
 
