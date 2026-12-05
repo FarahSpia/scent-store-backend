@@ -2,7 +2,7 @@ import crypto from "crypto";
 
 
  const codeProperties = {
-   otpCode_expireTime : 2 * 60 * 1000,  //2m to expire
+   otpCode_expireTime : 1 * 60 * 1000,  //1m to expire
    resend_Code_Time : 1 * 60 * 1000,   //1m for resend new code
    max_Attempts : 5     
 }

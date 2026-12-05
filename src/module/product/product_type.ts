@@ -1,6 +1,6 @@
 import type {Request} from "express";
 
-import { AccountType } from "../../types/model_type.ts";
+import { AccountType } from "../../types/public_Types.ts";
 export type productFilterRequest = Request & {
     query:{
      search?:string,
