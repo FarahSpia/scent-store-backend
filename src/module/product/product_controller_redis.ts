@@ -70,10 +70,10 @@ const assertProduct = async (productId: string) => {
   try {
     const cached = await redis.get(cacheKey);
     if (cached) {
-      // console.log('Cache HIT:', cacheKey);
+       console.log('Cache HIT:', cacheKey);
       return JSON.parse(cached) as { products: any[], total: number };
     }
-    // console.log(' Cache MISS:', cacheKey);
+     console.log(' Cache MISS:', cacheKey);
   } catch (error) {
     console.error(' Redis GET error:', error);
   }
@@ -161,7 +161,7 @@ const assertProduct = async (productId: string) => {
 
   try {
     await redis.setEx(cacheKey, 300, JSON.stringify(result));
-    // console.log(' Cached:', cacheKey);
+     console.log(' Cached:', cacheKey);
   } catch (error) {
     console.error(' Redis SET error:', error);
   }
