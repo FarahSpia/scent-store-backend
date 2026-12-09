@@ -243,6 +243,9 @@ const assertProduct = async (productId: string) => {
   files: Express.Multer.File[],
   alts: string[]
 ) => {
+
+  await clearProductsCache();
+
   const product = await prisma.product.findUnique({
     where: { id: productId },
     select: { id: true },
@@ -277,6 +280,9 @@ const assertProduct = async (productId: string) => {
 };
 
  const removeProductImage = async (productId: string, imageId: string) => {
+
+  await clearProductsCache();
+  
   const image = await prisma.productImage.findFirst({
     where: { id: imageId, productId },
   });
@@ -303,6 +309,9 @@ const assertProduct = async (productId: string) => {
 };
 
  const setMainProductImage = async (productId: string, imageId: string) => {
+
+  await clearProductsCache();
+
   const image = await prisma.productImage.findFirst({
     where: { id: imageId, productId },
     select: { id: true },
