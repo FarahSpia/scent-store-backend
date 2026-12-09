@@ -50,10 +50,10 @@ const listProvince = async (q: ListProvinceQuery, isAdmin: boolean) => {
         try {
           const cached = await redis.get(cacheKey);
           if (cached) {
-             console.log('Cache HIT:', cacheKey);
+            // console.log('Cache HIT:', cacheKey);
             return JSON.parse(cached) as { items: any[], total: number };
           }
-           console.log(' Cache MISS:', cacheKey);
+          // console.log(' Cache MISS:', cacheKey);
         } catch (error) {
           console.error(' Redis GET error:', error);
         }
@@ -78,7 +78,7 @@ const listProvince = async (q: ListProvinceQuery, isAdmin: boolean) => {
 
   try {
     await redis.setEx(cacheKey, 300, JSON.stringify({items,total}));
-     console.log(' Cached:', cacheKey);
+    // console.log(' Cached:', cacheKey);
   } catch (error) {
     console.error(' Redis SET error:', error);
   }
