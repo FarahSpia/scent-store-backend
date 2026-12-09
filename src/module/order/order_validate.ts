@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const orderIdParams = z.object({ orderId: z.string().uuid() });
+const orderIdParams = z.object({ orderId: z.string().uuid().refine((v)=> ![":orderId",""].includes(v),"bad request,please fill feild") });
 
 const orderItemSchema = z.object({
   variantId: z.string().uuid(),

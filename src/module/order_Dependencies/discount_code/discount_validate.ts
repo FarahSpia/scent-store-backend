@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const boolFromString = z.enum(["true", "false"]).transform((v) => v === "true");
 
-const discountIdParams = z.object({ discountId: z.string().uuid() });
+const discountIdParams = z.object({ discountId: z.string().uuid().refine((v)=> ![":discountId",""].includes(v),"bad request,please fill feild") });
 
 export const listDiscountSchema = {
   query: z.object({

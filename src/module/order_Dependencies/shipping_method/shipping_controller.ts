@@ -1,6 +1,6 @@
 import {prisma} from "../../../util/prisma.util.ts";
 import { Prisma } from "../../../generated/prisma/client.ts";
-
+import {redis} from "../../../util/redis.ts"
 import type { Request,Response } from "express";
 import {sendSuccess,AppError} from "../../../middleware/response_hanlder.ts";
 
@@ -20,7 +20,45 @@ const sortMap: Record<ListShippingQuery["sort"], Prisma.ShippingMethodOrderByWit
   price_desc: { price: "desc" },
 };
 
+const buildshippingCacheKey = (q:   ListShippingQuery): string => {
+  const parts = [
+    'shipping',
+    `page:${q.page}`,
+    `limit:${q.limit}`,
+    q.search && `search:${q.search}`,
+    q.sort && `sort:${q.sort}`,
+    q.isActive !== undefined && `active:${q.isActive}`,
+  ];
+  return parts.filter(Boolean).join(':');
+};
+
+
+const clearshippingCache = async (): Promise<void> => {
+  try {
+    const keys = await redis.keys('shipping:*');
+    if (keys.length > 0) {
+      await redis.del(keys);
+    }
+  } catch (error) {
+    console.error(' Error clearing shipping cache:', error);
+  }
+};
+
 const listShipping = async (q: ListShippingQuery, isAdmin: boolean) => {
+
+   const cacheKey = buildshippingCacheKey(q);
+           
+           try {
+             const cached = await redis.get(cacheKey);
+             if (cached) {
+                console.log('Cache HIT:', cacheKey);
+               return JSON.parse(cached) as { items: any[], total: number };
+             }
+              console.log(' Cache MISS:', cacheKey);
+           } catch (error) {
+             console.error(' Redis GET error:', error);
+           }
+
   const { page, limit, search, isActive, sort } = q;
 
   const where: Prisma.ShippingMethodWhereInput = {
@@ -38,6 +76,13 @@ const listShipping = async (q: ListShippingQuery, isAdmin: boolean) => {
     prisma.shippingMethod.count({ where }),
   ]);
 
+  try {
+    await redis.setEx(cacheKey, 300, JSON.stringify({items,total}));
+     console.log(' Cached:', cacheKey);
+  } catch (error) {
+    console.error(' Redis SET error:', error);
+  }
+
   return { items, total };
 };
 
@@ -49,10 +94,12 @@ const getShippingById = async (shippingId: string, isAdmin: boolean) => {
 };
 
 const createShipping = async (body: CreateShippingBody) => {
+  await clearshippingCache()
   return prisma.shippingMethod.create({ data: body });
 };
 
 const updateShipping = async (shippingId: string, body: UpdateShippingBody) => {
+  await clearshippingCache()
   const s = await prisma.shippingMethod.findUnique({ where: { id: shippingId }, select: { id: true } });
   if (!s) throw new AppError("Shipping method not found", 404, "SHIPPING_METHOD_NOT_FOUND");
 
@@ -60,6 +107,7 @@ const updateShipping = async (shippingId: string, body: UpdateShippingBody) => {
 };
 
 const deleteShipping = async (shippingId: string) => {
+  await clearshippingCache()
   const s = await prisma.shippingMethod.findUnique({ where: { id: shippingId }, select: { id: true } });
   if (!s) throw new AppError("Shipping method not found", 404, "SHIPPING_METHOD_NOT_FOUND");
 

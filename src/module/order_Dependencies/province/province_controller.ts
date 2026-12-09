@@ -1,6 +1,6 @@
 import {prisma} from "../../../util/prisma.util.ts";
 import { Prisma } from "../../../generated/prisma/client.ts";
-
+import {redis} from "../../../util/redis.ts"
 import type { Request,Response } from "express";
 import {sendSuccess,AppError} from "../../../middleware/response_hanlder.ts";
 
@@ -19,7 +19,45 @@ const sortMap: Record<ListProvinceQuery["sort"], Prisma.ProvinceOrderByWithRelat
   oldest: { createdAt: "asc" },
 };
 
+const buildprovincesCacheKey = (q:  ListProvinceQuery): string => {
+  const parts = [
+    'provinces',
+    `page:${q.page}`,
+    `limit:${q.limit}`,
+    q.search && `search:${q.search}`,
+    q.sort && `sort:${q.sort}`,
+    q.isActive !== undefined && `active:${q.isActive}`,
+  ];
+  return parts.filter(Boolean).join(':');
+};
+
+
+const clearprovincesCache = async (): Promise<void> => {
+  try {
+    const keys = await redis.keys('provinces:*');
+    if (keys.length > 0) {
+      await redis.del(keys);
+    }
+  } catch (error) {
+    console.error(' Error clearing provinces cache:', error);
+  }
+};
+
 const listProvince = async (q: ListProvinceQuery, isAdmin: boolean) => {
+
+   const cacheKey = buildprovincesCacheKey(q);
+        
+        try {
+          const cached = await redis.get(cacheKey);
+          if (cached) {
+             console.log('Cache HIT:', cacheKey);
+            return JSON.parse(cached) as { items: any[], total: number };
+          }
+           console.log(' Cache MISS:', cacheKey);
+        } catch (error) {
+          console.error(' Redis GET error:', error);
+        }
+
   const { page, limit, search, isActive, sort } = q;
 
   const where: Prisma.ProvinceWhereInput = {
@@ -37,6 +75,13 @@ const listProvince = async (q: ListProvinceQuery, isAdmin: boolean) => {
     }),
     prisma.province.count({ where }),
   ]);
+
+  try {
+    await redis.setEx(cacheKey, 300, JSON.stringify({items,total}));
+     console.log(' Cached:', cacheKey);
+  } catch (error) {
+    console.error(' Redis SET error:', error);
+  }
 
   return { items, total };
 };
@@ -57,6 +102,7 @@ const getProvinceById = async (provinceId: string, isAdmin: boolean) => {
 };
 
 const createProvince = async (body: CreateProvinceBody) => {
+  await clearprovincesCache();
   try {
     return await prisma.province.create({ data: body });
   } catch (e) {
@@ -67,6 +113,9 @@ const createProvince = async (body: CreateProvinceBody) => {
 };
 
 const updateProvince = async (provinceId: string, body: UpdateProvinceBody) => {
+
+  await clearprovincesCache();
+
   const p = await prisma.province.findUnique({ where: { id: provinceId }, select: { id: true } });
   if (!p) throw new AppError("Province not found", 404, "PROVINCE_NOT_FOUND");
 
@@ -80,6 +129,9 @@ const updateProvince = async (provinceId: string, body: UpdateProvinceBody) => {
 };
 
 const deleteProvince = async (provinceId: string) => {
+
+  await clearprovincesCache();
+
   const p = await prisma.province.findUnique({ where: { id: provinceId }, select: { id: true } });
   if (!p) throw new AppError("Province not found", 404, "PROVINCE_NOT_FOUND");
 

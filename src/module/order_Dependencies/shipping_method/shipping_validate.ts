@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const boolFromString = z.enum(["true", "false"]).transform((v) => v === "true");
 
-const shippingIdParams = z.object({ shippingId: z.string().uuid() });
+const shippingIdParams = z.object({ shippingId: z.string().uuid().refine((v)=> ![":shippingId",""].includes(v),"bad request,please fill feild") });
 
 export const listShippingSchema = {
   query: z.object({

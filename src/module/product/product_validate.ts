@@ -67,9 +67,16 @@ export const createProductSchema = {
   }),
 };
 
+export const getProductByIdSchema = {
+  params: z.object({ productId: z.string().min(1,"cannot be empty").refine((v)=> ![":productId",""].includes(v),"bad request,please fill feild") }),
+};
+
+export const getProductBySlugSchema = {
+  params: z.object({ slug: z.string().min(1,"cannot be empty").refine((v)=> ![":slug",""].includes(v),"bad request,please fill feild") }),
+};
 
 export const uploadProductImagesSchema = {
-  params: z.object({ productId: z.string().min(1) }),
+  params: z.object({ productId: z.string().min(1).refine((v)=> ![":productId",""].includes(v),"bad request,please fill feild") }),
   body: z.object({
     alts: z
       .union([z.string(), z.array(z.string())])
@@ -80,15 +87,15 @@ export const uploadProductImagesSchema = {
 
 export const deleteProductImageSchema = {
   params: z.object({
-    productId: z.string().min(1),
-    imageId: z.string().min(1),
+    productId: z.string().min(1).refine((v)=> ![":productId",""].includes(v),"bad request,please fill feild"),
+    imageId: z.string().min(1).refine((v)=> ![":imageId",""].includes(v),"bad request,please fill feild"),
   }),
 };
 
 export const setMainProductImageSchema = {
   params: z.object({
-    productId: z.string().min(1),
-    imageId: z.string().min(1),
+    productId: z.string().min(1).refine((v)=> ![":productId",""].includes(v),"bad request,please fill feild"),
+    imageId: z.string().min(1).refine((v)=> ![":imageId",""].includes(v),"bad request,please fill feild"),
   }),
 };
 
@@ -105,8 +112,8 @@ const variantFields = {
   stock: z.number().int().nonnegative().default(0),
 };
 
-export const productIdParams = z.object({ productId: z.string().min(1) });
-export const variantParams = productIdParams.extend({ variantId: z.string().min(1) });
+export const productIdParams = z.object({ productId: z.string().min(1).refine((v)=> ![":productId",""].includes(v),"bad request,please fill feild") });
+export const variantParams = productIdParams.extend({ variantId: z.string().min(1).refine((v)=> ![":variantId",""].includes(v),"bad request,please fill feild") });
 
 export const updateProductSchema = {
   params: productIdParams,
@@ -122,7 +129,7 @@ export const updateProductSchema = {
       categoryIds: z.array(z.coerce.number().int().positive()).min(1),
     })
     .partial()
-    .refine((v) => Object.keys(v).length > 0, "حداقل یک فیلد بفرست"),
+    .refine((v) => Object.keys(v).length > 0, "send at least a feild"),
 };
 
 export const deleteProductSchema = { params: productIdParams };
@@ -137,7 +144,7 @@ export const updateVariantSchema = {
   body: z
     .object(variantFields)
     .partial()
-    .refine((v) => Object.keys(v).length > 0, "حداقل یک فیلد بفرست"),
+    .refine((v) => Object.keys(v).length > 0, "send at least a feild"),
 };
 
 export const deleteVariantSchema = { params: variantParams };
@@ -146,10 +153,3 @@ export type UpdateProductInput = z.infer<typeof updateProductSchema.body>;
 export type CreateVariantInput = z.infer<typeof createVariantSchema.body>;
 export type UpdateVariantInput = z.infer<typeof updateVariantSchema.body>;
 
-export const getProductByIdSchema = {
-  params: z.object({ productId: z.string().min(1) }),
-};
-
-export const getProductBySlugSchema = {
-  params: z.object({ slug: z.string().trim().min(1).max(255) }),
-};

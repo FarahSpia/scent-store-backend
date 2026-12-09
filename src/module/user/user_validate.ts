@@ -1,7 +1,7 @@
 import z from "zod";
 
 
-const userIdParams = z.object({userId:z.string().uuid()});
+const userIdParams = z.object({userId:z.string().uuid().refine((v)=> ![":userId",""].includes(v),"bad request,please fill feild")});
  const otpCodeBody = z.object({otpCode:z.string({message:"must be string"}).trim().min(6,{message:"At least 6 chars"})})
  const phoneNumberBody = z.object({
          phoneNumber:z.string().min(11).trim()

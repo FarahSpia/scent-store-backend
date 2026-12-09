@@ -1,6 +1,6 @@
 import {prisma} from "../../../util/prisma.util.ts";
 import { Prisma } from "../../../generated/prisma/client.ts";
-
+import {redis} from "../../../util/redis.ts";
 import type { Request,Response } from "express";
 import {sendSuccess,AppError} from "../../../middleware/response_hanlder.ts";
 
@@ -24,7 +24,46 @@ const assertProvince = async (provinceId: string) => {
   if (!p) throw new AppError("Province not found", 404, "PROVINCE_NOT_FOUND");
 };
 
+const buildCitiesCacheKey = (q: ListCityQuery): string => {
+  const parts = [
+    'cities',
+    `page:${q.page}`,
+    `limit:${q.limit}`,
+    q.search && `search:${q.search}`,
+    q.sort && `sort:${q.sort}`,
+    q.isActive !== undefined && `active:${q.isActive}`,
+    q.provinceId && `parentId:${q.provinceId}`,
+  ];
+  return parts.filter(Boolean).join(':');
+};
+
+
+const clearCitiesCache = async (): Promise<void> => {
+  try {
+    const keys = await redis.keys('cities:*');
+    if (keys.length > 0) {
+      await redis.del(keys);
+    }
+  } catch (error) {
+    console.error(' Error clearing cities cache:', error);
+  }
+};
+
 const listCity = async (q: ListCityQuery, isAdmin: boolean) => {
+
+  const cacheKey = buildCitiesCacheKey(q);
+      
+      try {
+        const cached = await redis.get(cacheKey);
+        if (cached) {
+           console.log('Cache HIT:', cacheKey);
+          return JSON.parse(cached) as { items: any[], total: number };
+        }
+         console.log(' Cache MISS:', cacheKey);
+      } catch (error) {
+        console.error(' Redis GET error:', error);
+      }
+
   const { page, limit, search, provinceId, isActive, sort } = q;
 
   const where: Prisma.CityWhereInput = {
@@ -44,10 +83,18 @@ const listCity = async (q: ListCityQuery, isAdmin: boolean) => {
     prisma.city.count({ where }),
   ]);
 
+  try {
+    await redis.setEx(cacheKey, 300, JSON.stringify({items,total}));
+     console.log(' Cached:', cacheKey);
+  } catch (error) {
+    console.error(' Redis SET error:', error);
+  }
+
   return { items, total };
 };
 
 const getCityById = async (cityId: string, isAdmin: boolean) => {
+
   const c = await prisma.city.findUnique({
     where: { id: cityId },
     include: { province: { select: { id: true, name: true, isActive: true } } },
@@ -58,6 +105,9 @@ const getCityById = async (cityId: string, isAdmin: boolean) => {
 };
 
 const createCity = async (body: CreateCityBody) => {
+  
+  await clearCitiesCache();
+
   await assertProvince(body.provinceId);
 
   try {
@@ -70,6 +120,9 @@ const createCity = async (body: CreateCityBody) => {
 };
 
 const updateCity = async (cityId: string, body: UpdateCityBody) => {
+
+  await clearCitiesCache();
+
   const c = await prisma.city.findUnique({ where: { id: cityId }, select: { id: true } });
   if (!c) throw new AppError("City not found", 404, "CITY_NOT_FOUND");
 
@@ -85,6 +138,9 @@ const updateCity = async (cityId: string, body: UpdateCityBody) => {
 };
 
 const deleteCity = async (cityId: string) => {
+
+  await clearCitiesCache();
+
   const c = await prisma.city.findUnique({ where: { id: cityId }, select: { id: true } });
   if (!c) throw new AppError("City not found", 404, "CITY_NOT_FOUND");
 
