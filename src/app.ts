@@ -61,6 +61,11 @@ app.get("/",(req:Request,res:Response)=>{
     res.status(200).send("<style>body{background:black} h1{color:red}</style><h1>course platform server is running . . .</h1>");
 });
 
+app.get('/health', (req, res) => {
+  res.status(200).json({ status: 'ok' });
+});
+
+
 
 
 app.use(global_errorHandler);
