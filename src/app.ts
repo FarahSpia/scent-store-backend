@@ -58,7 +58,7 @@ app.use("/city",city_route);
 
 app.get("/",(req:Request,res:Response)=>{
 
-    res.status(200).send("<style>body{background:black} h1{color:red}</style><h1>course platform server is running . . .</h1>");
+    res.status(200).send(`<style>body{background:gray} h1{color:white}</style><h1> <<scent-store server >> </h1></br><a href="https://scent-store-backend.onrender.com/health">health check</a>`);
 });
 
 app.get('/health', (req, res) => {
