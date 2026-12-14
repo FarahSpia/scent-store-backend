@@ -20,28 +20,42 @@ import { province_route } from "./module/order_Dependencies/province/province_ro
 import { city_route } from "./module/order_Dependencies/city/city_route.ts";
 
 const app = express();
-app.use(cookieParser());
+app.set("trust proxy", 1);
 const port = process.env.PORT;
 
 //////////////////////security
-app.use(cors({
-  origin: process.env.FRONTEND_URL, 
-  credentials: true,
-}));
-app.use(helmet());
-const limiter = rateLimit({
-  windowMs: 15 * 60 * 1000, 
-  max: 100,                  
-  standardHeaders: true,   
-  legacyHeaders: false,
-  message: { error: 'Too many requests, please try again later.' },
-});
-app.use(limiter);
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: "cross-origin" }, // Allows frontend to load images
+  })
+)
+
+app.use(
+  cors({
+    origin: process.env.FRONTEND_URL?.split(","), // Supports "http://localhost:3000,https://your-prod-site.com"
+    credentials: true,
+  })
+);
+
+app.use(cookieParser());
+app.use(express.json());
+
+
+
+// const limiter = rateLimit({
+//   windowMs: 15 * 60 * 1000,
+//   max: 100,
+//   standardHeaders: true,
+//   legacyHeaders: false,
+//   message: { error: "Too many requests, please try again later." },
+// });
+// app.use(limiter);
 
 /////////////////////////
 
 app.use(express.json());
 app.use("/uploads/product", express.static("src/uploads/product"));
+
 
 app.use("/auth",auth_route);
 app.use("/user",user_route);

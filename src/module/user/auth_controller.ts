@@ -242,10 +242,10 @@ const Login_Completation = async(req:Request,res:Response)=>{
 
     res.cookie('refreshToken', refreshToken, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/auth/refresh',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax" as const,
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
     sendSuccess(res, safeData, {
@@ -264,10 +264,10 @@ export const refreshAccessToken = async (req: Request, res: Response) => {
 
     res.cookie('refreshToken', newRefresh, {
         httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/auth/refresh',
-        maxAge: 7 * 24 * 60 * 60 * 1000, //7d
+        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax" as const,
+        path: "/",
+        maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
     });
 
     sendSuccess(res, safeData);
@@ -284,12 +284,12 @@ export const Logout = async (req: Request, res: Response) => {
         });
     }
 
-    res.clearCookie('refreshToken', {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'strict',
-        path: '/auth/refresh',
-    });
+    res.clearCookie("refreshToken", {
+     httpOnly: true,
+     secure: process.env.NODE_ENV === "production",
+     sameSite: "lax",
+     path: "/",
+   });
 
     sendSuccess(res, {}, { statusCode: 200, message: "Logged out successfully" });
 };
