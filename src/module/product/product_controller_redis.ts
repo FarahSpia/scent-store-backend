@@ -261,7 +261,7 @@ const assertProduct = async (productId: string) => {
     select: { id: true },
   }));
 
-  const urls = files.map(getProductImageUrl);
+  const urls = await Promise.all(files.map(getProductImageUrl));
 
   const data = urls.map((url, i) => ({
     productId,
@@ -277,6 +277,8 @@ const assertProduct = async (productId: string) => {
     where: { productId, sortOrder: { gte: existingCount } },
     orderBy: { sortOrder: "asc" },
   });
+
+
 };
 
  const removeProductImage = async (productId: string, imageId: string) => {
@@ -305,7 +307,12 @@ const assertProduct = async (productId: string) => {
     }
   });
 
-  await deleteProductImageFile(image.url);
+   try {
+    await deleteProductImageFile(image.url);
+  } catch (err) {
+    console.error("Failed to delete image from S3:", err);
+  }
+
 };
 
  const setMainProductImage = async (productId: string, imageId: string) => {

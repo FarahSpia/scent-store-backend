@@ -1,65 +1,90 @@
 import multer from "multer";
-import path from "path";
-import { unlink } from "fs/promises";
 import { randomUUID } from "crypto";
-import { mkdirSync } from "fs";
+import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
+import { s3, s3Bucket } from "./s3-storage.ts"; // adjust path if needed
 import { AppError } from "../middleware/response_hanlder.ts";
 
-const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
+const ALLOWED: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+};
 
 class ImageUploader {
-  private readonly dir: string;
-  private readonly publicPath: string;
+  private readonly folderName: string;
 
   constructor(folderName: string) {
-    this.dir = path.join(process.cwd(), "src", "uploads", folderName);
-    this.publicPath = `/uploads/${folderName}`;
-    mkdirSync(this.dir, { recursive: true });
+    this.folderName = folderName;
   }
-
-  public async deleteByUrl(url: string) {
-  
-  const fileName = path.basename(url);
-  try {
-    await unlink(path.join(this.dir, fileName));
-  } catch (err: any) {
-    if (err.code !== "ENOENT") throw err; 
-  }
-  }
-
-  private diskStorage = multer.diskStorage({
-    destination: (_req, _file, cb) => cb(null, this.dir),
-    filename: (_req, file, cb) => {
-      const ext = path.extname(file.originalname).toLowerCase();
-      cb(null, `${randomUUID()}${ext}`);
-    },
-  });
 
   public uploader = multer({
-    storage: this.diskStorage,
+    storage: multer.memoryStorage(),
     limits: { fileSize: 5 * 1024 * 1024, files: 10 },
     fileFilter: (_req, file, cb) => {
-      if (!ALLOWED.includes(file.mimetype))
+      if (!ALLOWED[file.mimetype]) {
         return cb(new AppError("Invalid image type", 400, "INVALID_FILE_TYPE"));
+      }
       cb(null, true);
     },
   });
 
+  public async uploadToS3(file: Express.Multer.File): Promise<string> {
+    const ext = ALLOWED[file.mimetype];
+    const key = `${this.folderName}/${randomUUID()}${ext}`;
+
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: s3Bucket,
+        Key: key,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+      })
+    );
+
+    // Adjust to your exact ArvanCloud public URL format if different
+    return `${process.env.S3_ENDPOINT}/${s3Bucket}/${key}`;
+  }
+
+
+    public async getUrl(file: Express.Multer.File): Promise<string> {
+      const ext = ALLOWED[file.mimetype];
+      const key = `${this.folderName}/${randomUUID()}${ext}`;
   
-  public getUrl(file: Express.Multer.File) {
-    return `${this.publicPath}/${file.filename}`;
+      await s3.send(
+        new PutObjectCommand({
+          Bucket: s3Bucket,
+          Key: key,
+          Body: file.buffer,
+          ContentType: file.mimetype,
+        })
+      );
+
+    return `${process.env.S3_ENDPOINT}/${s3Bucket}/${key}`;
+  }
+
+
+  public async deleteByUrl(url: string): Promise<void> {
+    const prefix = `${process.env.S3_ENDPOINT}/${s3Bucket}/`;
+    const key = url.startsWith(prefix) ? url.slice(prefix.length) : url;
+
+    await s3.send(
+      new DeleteObjectCommand({
+        Bucket: s3Bucket,
+        Key: key,
+      })
+    );
   }
 }
-
-
-
 
 const productImageUpload = new ImageUploader("product");
 
 export const productImage_Uploader = productImageUpload.uploader;
 
-export const getProductImageUrl = (file: Express.Multer.File) =>
+export const getProductImageUrl = (file: Express.Multer.File):Promise<string> =>
   productImageUpload.getUrl(file);
+
+export const uploadProductImage = (file: Express.Multer.File) =>
+  productImageUpload.uploadToS3(file);
 
 export const deleteProductImageFile = (url: string) =>
   productImageUpload.deleteByUrl(url);
