@@ -38,6 +38,7 @@ class ImageUploader {
         Key: key,
         Body: file.buffer,
         ContentType: file.mimetype,
+         ACL: "public-read",
       })
     );
 
@@ -56,6 +57,7 @@ class ImageUploader {
           Key: key,
           Body: file.buffer,
           ContentType: file.mimetype,
+           ACL: "public-read",
         })
       );
 
