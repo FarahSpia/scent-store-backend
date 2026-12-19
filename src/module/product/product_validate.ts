@@ -39,32 +39,38 @@ const imageSchema = z.object({
   isMain: z.boolean().default(false),
 });
 
+const createProductBodySchema = z.object({
+  title: z.string().trim().min(2),
+  // slug: z.string().trim().min(2).regex(/^[a-z0-9\u0600-\u06FF]+(?:-[a-z0-9\u0600-\u06FF]+)*$/, "invalid slug"),
+  shortDescription: z.string().optional(),
+  description: z.string().min(1),
+  details: z.record(z.string(), z.any()).optional(),
+  howToUse: z.string().optional(),
+  warning: z.string().optional(),
+  isActive: z.boolean().default(true),
+
+  variants: z.array(variantSchema).min(1, "at least one variant is required"),
+  // images: z.array(imageSchema).default([]),
+  categoryIds: z.array(z.coerce.number().int().positive()).default([]),
+  // collectionIds: z.array(z.string()).default([]),
+}).superRefine((b, ctx) => {
+  const skus = b.variants.map((v) => v.sku);
+  if (new Set(skus).size !== skus.length)
+    ctx.addIssue({ code: "custom", path: ["variants"], message: "duplicate sku" });
+
+  if (b.variants.filter((v) => v.isDefault).length > 1)
+    ctx.addIssue({ code: "custom", path: ["variants"], message: "only one default variant" });
+
+  // if (b.images.filter((i) => i.isMain).length > 1)
+  //   ctx.addIssue({ code: "custom", path: ["images"], message: "only one main image" });
+});
+
 export const createProductSchema = {
-  body: z.object({
-    title: z.string().trim().min(2),
-    // slug: z.string().trim().min(2).regex(/^[a-z0-9\u0600-\u06FF]+(?:-[a-z0-9\u0600-\u06FF]+)*$/, "invalid slug"),
-    shortDescription: z.string().optional(),
-    description: z.string().min(1),
-    details: z.record(z.string(), z.any()).optional(),
-    howToUse: z.string().optional(),
-    warning: z.string().optional(),
-    isActive: z.boolean().default(true),
-
-    variants: z.array(variantSchema).min(1, "at least one variant is required"),
-    // images: z.array(imageSchema).default([]),
-    categoryIds: z.array(z.coerce.number().int().positive()).default([]),
-    // collectionIds: z.array(z.string()).default([]),
-  }).superRefine((b, ctx) => {
-    const skus = b.variants.map((v) => v.sku);
-    if (new Set(skus).size !== skus.length)
-      ctx.addIssue({ code: "custom", path: ["variants"], message: "duplicate sku" });
-
-    if (b.variants.filter((v) => v.isDefault).length > 1)
-      ctx.addIssue({ code: "custom", path: ["variants"], message: "only one default variant" });
-
-    // if (b.images.filter((i) => i.isMain).length > 1)
-    //   ctx.addIssue({ code: "custom", path: ["images"], message: "only one main image" });
-  }),
+  // accept a single product object or an array of products (bulk create)
+  body: z.union([
+    createProductBodySchema,
+    z.array(createProductBodySchema).min(1, "at least one product is required"),
+  ]),
 };
 
 export const getProductByIdSchema = {
@@ -100,7 +106,7 @@ export const setMainProductImageSchema = {
 };
 
 export type ListProductsQuery = z.infer<typeof listProductsSchema.query>
-export type CreateProductBody = z.infer<typeof createProductSchema.body>
+export type CreateProductBody = z.infer<typeof createProductBodySchema>
 
 
 const variantFields = {

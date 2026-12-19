@@ -104,34 +104,46 @@ const clearCategoriesCache = async (): Promise<void> => {
 };
 
 
-const createCategory = async(body:createCategoryBody)=>{
-     await clearCategoriesCache();
+const prepareCategoryCreate = (body: createCategoryBody) => {
+  const title = body.title.trim();
+  return {
+    title,
+    slug: slugify(title),
+    description: body.description?.trim() || null,
+    // imageUrl: body.imageUrl ?? null,
+    parentId: body.parentId ?? null,
+  };
+};
 
-     const title = body.title.trim()
-     const slug = slugify(title);
+const createCategories = async (bodies: createCategoryBody[]) => {
+  await clearCategoriesCache();
 
-    const c = await prisma.category.findUnique({where:{slug}});
-    if(c) throw new AppError("category exits",409,"CATEGORY_EXIST");
-   
+  const prepared = bodies.map(prepareCategoryCreate);
 
-   try {
-    return await prisma.category.create({
-      data: {
-        title,
-        slug,
-        description: body.description?.trim() || null,
-        // imageUrl: body.imageUrl ?? null,
-        parentId: body.parentId ?? null,
-      },
-    });
+  // reject duplicate slugs inside the batch before hitting the DB
+  const seen = new Set<string>();
+  for (const c of prepared) {
+    if (seen.has(c.slug)) throw new AppError("category exits", 409, "CATEGORY_EXIST");
+    seen.add(c.slug);
+  }
+
+  // reject slugs that already exist in the DB
+  const existing = await prisma.category.findFirst({
+    where: { slug: { in: [...seen] } },
+    select: { id: true },
+  });
+  if (existing) throw new AppError("category exits", 409, "CATEGORY_EXIST");
+
+  try {
+    return await prisma.$transaction(
+      prepared.map((data) => prisma.category.create({ data }))
+    );
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       throw new AppError("category exits", 409, "CATEGORY_EXISTS");
     }
     throw e;
   }
-    
-
 }
 
 const addProductToCategory = async(productId:string,categoryId:number)=>{
@@ -172,8 +184,12 @@ const removeProductCategoryRelation = async(productId:string,categoryId:number)=
 
 
 const postCategory = async(req:Request,res:Response)=>{
-   const data = await createCategory(req.body as createCategoryBody);
-   sendSuccess(res,data,{message:"category created successfully"});
+   const body = req.body as createCategoryBody | createCategoryBody[];
+   const isList = Array.isArray(body);
+   const categories = await createCategories(isList ? body : [body]);
+   sendSuccess(res, isList ? categories : categories[0], {
+      message: isList ? "categories created successfully" : "category created successfully",
+   });
 }
 
 const getCategoryWithPagination = async (req: Request, res: Response) => {

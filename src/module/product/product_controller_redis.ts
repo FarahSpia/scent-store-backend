@@ -188,10 +188,7 @@ const assertProduct = async (productId: string) => {
   return product;
 };
 
- const createProduct = async (body: CreateProductBody) => {
-
-  await clearProductsCache();
-  
+ const prepareProductCreate = (body: CreateProductBody) => {
   const { variants, categoryIds, ...data } = body;
 
   const variantsData = variants.map((v, i) => ({
@@ -199,34 +196,53 @@ const assertProduct = async (productId: string) => {
     isDefault: variants.some((x) => x.isDefault) ? v.isDefault : i === 0,
   }));
 
+  return {
+    ...data,
+    slug: slugify(data.title),
+    details: data.details as Prisma.InputJsonValue | undefined,
+    rateAvg: 0,
+    rateCount: 0,
+    variants: { create: variantsData },
+    categories: {
+      create: [...new Set(categoryIds)].map((categoryId) => ({ categoryId })),
+    },
+  };
+};
 
-  const [cats] = await Promise.all([
-    prisma.category.count({ where: { id: { in: categoryIds } } }),
-  ]);
-  if (cats !== new Set(categoryIds).size)
-    throw new AppError("Some categories not found", 400, "CATEGORY_NOT_FOUND");
-  
+ const createProducts = async (bodies: CreateProductBody[]) => {
+
+  await clearProductsCache();
+
+  // every category referenced by any product in the batch must exist
+  const allCategoryIds = [...new Set(bodies.flatMap((b) => b.categoryIds))];
+  if (allCategoryIds.length > 0) {
+    const cats = await prisma.category.count({ where: { id: { in: allCategoryIds } } });
+    if (cats !== allCategoryIds.length)
+      throw new AppError("Some categories not found", 400, "CATEGORY_NOT_FOUND");
+  }
+
+  // reject duplicate slugs inside the batch before hitting the DB
+  const seenSlugs = new Set<string>();
+  for (const body of bodies) {
+    const slug = slugify(body.title);
+    if (seenSlugs.has(slug)) throw new AppError("Slug already exists", 409, "SLUG_EXISTS");
+    seenSlugs.add(slug);
+  }
 
   try {
-    return await prisma.product.create({
-      data: {
-        ...data,
-        slug:slugify(data.title),
-        details: data.details as Prisma.InputJsonValue | undefined,
-        rateAvg: 0,
-        rateCount: 0,
-        variants: { create: variantsData },
-        categories: {
-          create: [...new Set(categoryIds)].map((categoryId) => ({ categoryId })),
-        },
-      },
-      include: {
-        variants: true,
-        images: { orderBy: { sortOrder: "asc" } },
-        categories: { include: { category: true } },
-        collections: { include: { collection: true } },
-      },
-    });
+    return await prisma.$transaction(
+      bodies.map((body) =>
+        prisma.product.create({
+          data: prepareProductCreate(body),
+          include: {
+            variants: true,
+            images: { orderBy: { sortOrder: "asc" } },
+            categories: { include: { category: true } },
+            collections: { include: { collection: true } },
+          },
+        })
+      )
+    );
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002") {
       const target = (e.meta?.target as string[] | string | undefined)?.toString() ?? "";
@@ -478,8 +494,13 @@ const getProductBySlugCtrl = async (req: Request, res: Response) =>{
 }
 
 const postProduct = async (req: Request, res: Response) => {
-  const product = await createProduct(req.body as CreateProductBody);
-  return sendSuccess(res, product, { statusCode: 201, message: "Product created" });
+  const body = req.body as CreateProductBody | CreateProductBody[];
+  const isList = Array.isArray(body);
+  const products = await createProducts(isList ? body : [body]);
+  return sendSuccess(res, isList ? products : products[0], {
+    statusCode: 201,
+    message: isList ? "Products created" : "Product created",
+  });
 };
 
  const postProductImage = async (req: Request, res: Response) => {

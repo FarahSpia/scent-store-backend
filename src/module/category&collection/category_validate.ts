@@ -22,17 +22,23 @@ export const listCategoriesSchema = {
 };
 
 
+const createCategoryBodySchema = z.object({
+    title:z.string().trim().min(3),
+    description:z.string().trim().min(5),
+    parentId: z.coerce.number().int().positive().optional(),
+});
+
 export const createCategorySchema = {
-    body:z.object({
-        title:z.string().trim().min(3),
-        description:z.string().trim().min(5),
-        parentId: z.coerce.number().int().positive().optional(),
-    })
+    // accept a single category object or an array of categories (bulk create)
+    body: z.union([
+        createCategoryBodySchema,
+        z.array(createCategoryBodySchema).min(1, "at least one category is required"),
+    ])
 }
 
 export const productIdSchema = {params:productIdParams};
 export const categorySchema = {params:categoryParams};
 export const categoryIdSchema = {params:categoryIdParams}
 
-export type createCategoryBody = z.infer<typeof createCategorySchema.body>;
+export type createCategoryBody = z.infer<typeof createCategoryBodySchema>;
 export type listCategoriesQuery = z.infer<typeof listCategoriesSchema.query>;
