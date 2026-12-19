@@ -7,7 +7,7 @@ COPY prisma ./prisma
 RUN npm ci
 
 COPY . .
-RUN npm run build && npx prisma generate
+RUN npx prisma generate  && npm run build
 
 EXPOSE 4000
 CMD ["npm", "start"]
