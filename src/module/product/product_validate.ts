@@ -128,7 +128,7 @@ export const updateProductSchema = {
       title: z.string().trim().min(1).max(200),
       description: z.string(),
       shortDescription: z.string(),
-      details: z.string(),
+      details: z.object(),
       howToUse: z.string(),
       warning: z.string().nullable(),
       isActive: z.boolean(),
