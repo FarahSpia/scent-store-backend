@@ -93,9 +93,19 @@ const getShippingById = async (shippingId: string, isAdmin: boolean) => {
   return s;
 };
 
-const createShipping = async (body: CreateShippingBody) => {
-  await clearshippingCache()
-  return prisma.shippingMethod.create({ data: body });
+const createShippings = async (bodies: CreateShippingBody[]) => {
+  await clearshippingCache();
+
+  const prepared = bodies.map((body) => ({
+    title: body.title.trim(),
+    description: body.description?.trim() || undefined,
+    price: body.price,
+    isActive: body.isActive,
+  }));
+
+  return prisma.$transaction(
+    prepared.map((data) => prisma.shippingMethod.create({ data }))
+  );
 };
 
 const updateShipping = async (shippingId: string, body: UpdateShippingBody) => {
@@ -133,8 +143,13 @@ const getShipping = async (req: Request, res: Response) => {
 };
 
 const postShipping = async (req: Request, res: Response) => {
-  const data = await createShipping(req.body as CreateShippingBody);
-  sendSuccess(res, data, { statusCode: 201, message: "Shipping method created" });
+  const body = req.body as CreateShippingBody | CreateShippingBody[];
+  const isList = Array.isArray(body);
+  const shippings = await createShippings(isList ? body : [body]);
+  sendSuccess(res, isList ? shippings : shippings[0], {
+    statusCode: 201,
+    message: isList ? "Shipping methods created" : "Shipping method created",
+  });
 };
 
 const editShipping = async (req: Request, res: Response) => {

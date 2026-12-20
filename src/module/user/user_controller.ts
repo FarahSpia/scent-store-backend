@@ -68,6 +68,13 @@ const getUserByIdCtrl = async(userId:string)=>{
   return u;
 }
 
+const changeUserRole = async(userId:string)=>{
+     const u = await prisma.user.findUnique({where:{id:userId}});
+     if(!u) throw new AppError("user not found",404,"USER_NOT_FOUND");
+     await prisma.user.update({where:{id:u.id},data:{role:"Admin"}});
+  
+}
+
 
 //controller
 
@@ -91,11 +98,17 @@ const getUserById = async(req:Request,res:Response)=>{
      sendSuccess(res,data);
 }
 
+const becomeAdmin = async(req:Request,res:Response)=>{
+    const id = req.params.userId as string;
+    await changeUserRole(id);
+    sendSuccess(res,null);
 
+}
 
 
 
 export default {
      getAllUserWithPagination,
-     getUserById
+     getUserById,
+     becomeAdmin
 }

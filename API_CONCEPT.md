@@ -740,7 +740,9 @@ Response `200`: `data` is the shipping method.
 Errors: `404 SHIPPING_METHOD_NOT_FOUND`.
 
 ### POST `/shipping-method`
-Body:
+Accepts **either one shipping method object or an array of shipping method objects**.
+
+Single object body:
 ```json
 {
   "title": "Express",
@@ -754,7 +756,11 @@ Body:
 - `price`: int `>= 0`
 - `isActive`: default `true`
 
-Response `201`: `data` is the created shipping method, `message: "Shipping method created"`.
+Bulk body: an array of the objects above (created in one transaction).
+
+Response `201`:
+- Single input → `data` is the created shipping method, `message: "Shipping method created"`.
+- Array input → `data` is an array of created shipping methods, `message: "Shipping methods created"`.
 
 ### PATCH `/shipping-method/:shippingId`
 Body: any subset of `{ title, description (string or null), price, isActive }`, at least one field.
@@ -866,10 +872,17 @@ Response `200`: `data` is an array of provinces including `_count: { cities }`, 
 Errors: `404 PROVINCE_NOT_FOUND`.
 
 ### POST `/province`
-Body: `{ "name": "Tehran", "isActive": true }`
+Accepts **either one province object or an array of province objects**.
+
+Single object body: `{ "name": "Tehran", "isActive": true }`
 - `name`: 2..100 chars, unique; `isActive`: default `true`
 
-Response `201`: `data` is the created province, `message: "Province created"`.
+Bulk body: an array of the objects above, e.g. `[{ "name": "Tehran" }, { "name": "Fars" }]` (created in one transaction; duplicate names in the batch or DB are rejected).
+
+Response `201`:
+- Single input → `data` is the created province, `message: "Province created"`.
+- Array input → `data` is an array of created provinces, `message: "Provinces created"`.
+
 Errors: `409 PROVINCE_EXISTS`.
 
 ### PATCH `/province/:provinceId`
@@ -914,11 +927,18 @@ Response `200`: `data` is an array of cities including `province: { id, name }`,
 Errors: `404 CITY_NOT_FOUND`.
 
 ### POST `/city`
-Body: `{ "name": "Tehran", "provinceId": "uuid", "isActive": true }`
+Accepts **either one city object or an array of city objects**.
+
+Single object body: `{ "name": "Tehran", "provinceId": "uuid", "isActive": true }`
 - `name`: 2..100 chars; `provinceId`: UUID of existing province; `isActive`: default `true`
 - City name is unique per province.
 
-Response `201`: `data` is the created city, `message: "City created"`.
+Bulk body: an array of the objects above (created in one transaction; every `provinceId` must exist, duplicate `(provinceId, name)` pairs in the batch are rejected).
+
+Response `201`:
+- Single input → `data` is the created city, `message: "City created"`.
+- Array input → `data` is an array of created cities, `message: "Cities created"`.
+
 Errors: `404 PROVINCE_NOT_FOUND`, `409 CITY_EXISTS`.
 
 ### PATCH `/city/:cityId`
@@ -1153,7 +1173,7 @@ Notes for frontend implementation:
 - Attach `Authorization: Bearer <accessToken>` to protected endpoints.
 - When a protected call returns `401`, try `POST /auth/refresh` once, then retry.
 - For `POST /product/:productId/image`, build a `FormData` and append files under the field name `images` (repeat the field for multiple files); do not set `Content-Type` manually.
-- For bulk create, send a JSON array as the body to `POST /product` or `POST /category`.
+- For bulk create, send a JSON array as the body to `POST /product`, `POST /category`, `POST /province`, `POST /city`, or `POST /shipping-method`.
 - After creating an order, redirect the browser to `data.paymentUrl`.
 - Enum values are case-sensitive: `"SHipping"` (capital S, capital H, lowercase ipping), `"DisLike"`, `"Percent"`, `"Fixed"`, roles `"User"` / `"Admin"`.
 

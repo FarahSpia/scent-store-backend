@@ -19,7 +19,7 @@ const sortMap: Record<ListCityQuery["sort"], Prisma.CityOrderByWithRelationInput
   oldest: { createdAt: "asc" },
 };
 
-const assertProvince = async (provinceId: string) => {
+const assertProvince = async (provinceId: number) => {
   const p = await prisma.province.findUnique({ where: { id: provinceId }, select: { id: true } });
   if (!p) throw new AppError("Province not found", 404, "PROVINCE_NOT_FOUND");
 };
@@ -93,7 +93,7 @@ const listCity = async (q: ListCityQuery, isAdmin: boolean) => {
   return { items, total };
 };
 
-const getCityById = async (cityId: string, isAdmin: boolean) => {
+const getCityById = async (cityId: number, isAdmin: boolean) => {
 
   const c = await prisma.city.findUnique({
     where: { id: cityId },
@@ -104,14 +104,33 @@ const getCityById = async (cityId: string, isAdmin: boolean) => {
   return c;
 };
 
-const createCity = async (body: CreateCityBody) => {
-  
+const createCities = async (bodies: CreateCityBody[]) => {
   await clearCitiesCache();
 
-  await assertProvince(body.provinceId);
+  const prepared = bodies.map((body) => ({
+    name: body.name.trim(),
+    provinceId: body.provinceId,
+    isActive: body.isActive,
+  }));
+
+  // every province referenced in the batch must exist
+  const provinceIds = [...new Set(prepared.map((c) => c.provinceId))];
+  const provincesCount = await prisma.province.count({ where: { id: { in: provinceIds } } });
+  if (provincesCount !== provinceIds.length)
+    throw new AppError("Province not found", 404, "PROVINCE_NOT_FOUND");
+
+  // reject duplicate (provinceId, name) pairs inside the batch
+  const seen = new Set<string>();
+  for (const c of prepared) {
+    const key = `${c.provinceId}:${c.name}`;
+    if (seen.has(key)) throw new AppError("City already exists in this province", 409, "CITY_EXISTS");
+    seen.add(key);
+  }
 
   try {
-    return await prisma.city.create({ data: body });
+    return await prisma.$transaction(
+      prepared.map((data) => prisma.city.create({ data }))
+    );
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
       throw new AppError("City already exists in this province", 409, "CITY_EXISTS");
@@ -119,7 +138,7 @@ const createCity = async (body: CreateCityBody) => {
   }
 };
 
-const updateCity = async (cityId: string, body: UpdateCityBody) => {
+const updateCity = async (cityId: number, body: UpdateCityBody) => {
 
   await clearCitiesCache();
 
@@ -137,7 +156,7 @@ const updateCity = async (cityId: string, body: UpdateCityBody) => {
   }
 };
 
-const deleteCity = async (cityId: string) => {
+const deleteCity = async (cityId: number) => {
 
   await clearCitiesCache();
 
@@ -160,24 +179,29 @@ const getAllCity = async (req: Request, res: Response) => {
 };
 
 const getCity = async (req: Request, res: Response) => {
-  const cityId = req.params.cityId as string;
+  const cityId = Number(req.params.cityId);
   const data = await getCityById(cityId, req.user?.role === "Admin");
   sendSuccess(res, data);
 };
 
 const postCity = async (req: Request, res: Response) => {
-  const data = await createCity(req.body as CreateCityBody);
-  sendSuccess(res, data, { statusCode: 201, message: "City created" });
+  const body = req.body as CreateCityBody | CreateCityBody[];
+  const isList = Array.isArray(body);
+  const cities = await createCities(isList ? body : [body]);
+  sendSuccess(res, isList ? cities : cities[0], {
+    statusCode: 201,
+    message: isList ? "Cities created" : "City created",
+  });
 };
 
 const editCity = async (req: Request, res: Response) => {
-  const cityId = req.params.cityId as string;
+  const cityId = Number(req.params.cityId);
   const data = await updateCity(cityId, req.body as UpdateCityBody);
   sendSuccess(res, data, { message: "City updated" });
 };
 
 const removeCity = async (req: Request, res: Response) => {
-  const cityId = req.params.cityId as string;
+  const cityId = Number(req.params.cityId);
   await deleteCity(cityId);
   sendSuccess(res, null, { message: "City deleted" });
 };

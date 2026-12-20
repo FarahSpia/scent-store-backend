@@ -86,7 +86,7 @@ const listProvince = async (q: ListProvinceQuery, isAdmin: boolean) => {
   return { items, total };
 };
 
-const getProvinceById = async (provinceId: string, isAdmin: boolean) => {
+const getProvinceById = async (provinceId: number, isAdmin: boolean) => {
   const p = await prisma.province.findUnique({
     where: { id: provinceId },
     include: {
@@ -101,10 +101,32 @@ const getProvinceById = async (provinceId: string, isAdmin: boolean) => {
   return p;
 };
 
-const createProvince = async (body: CreateProvinceBody) => {
+const createProvinces = async (bodies: CreateProvinceBody[]) => {
   await clearprovincesCache();
+
+  const prepared = bodies.map((body) => ({
+    name: body.name.trim(),
+    isActive: body.isActive,
+  }));
+
+  // reject duplicate names inside the batch before hitting the DB
+  const seen = new Set<string>();
+  for (const p of prepared) {
+    if (seen.has(p.name)) throw new AppError("Province already exists", 409, "PROVINCE_EXISTS");
+    seen.add(p.name);
+  }
+
+  // reject names that already exist in the DB
+  const existing = await prisma.province.findFirst({
+    where: { name: { in: [...seen] } },
+    select: { id: true },
+  });
+  if (existing) throw new AppError("Province already exists", 409, "PROVINCE_EXISTS");
+
   try {
-    return await prisma.province.create({ data: body });
+    return await prisma.$transaction(
+      prepared.map((data) => prisma.province.create({ data }))
+    );
   } catch (e) {
     if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === "P2002")
       throw new AppError("Province already exists", 409, "PROVINCE_EXISTS");
@@ -112,7 +134,7 @@ const createProvince = async (body: CreateProvinceBody) => {
   }
 };
 
-const updateProvince = async (provinceId: string, body: UpdateProvinceBody) => {
+const updateProvince = async (provinceId: number, body: UpdateProvinceBody) => {
 
   await clearprovincesCache();
 
@@ -128,7 +150,7 @@ const updateProvince = async (provinceId: string, body: UpdateProvinceBody) => {
   }
 };
 
-const deleteProvince = async (provinceId: string) => {
+const deleteProvince = async (provinceId: number) => {
 
   await clearprovincesCache();
 
@@ -151,24 +173,29 @@ const getAllProvince = async (req: Request, res: Response) => {
 };
 
 const getProvince = async (req: Request, res: Response) => {
-  const provinceId = req.params.provinceId as string;
+  const provinceId = Number(req.params.provinceId);
   const data = await getProvinceById(provinceId, req.user?.role === "Admin");
   sendSuccess(res, data);
 };
 
 const postProvince = async (req: Request, res: Response) => {
-  const data = await createProvince(req.body as CreateProvinceBody);
-  sendSuccess(res, data, { statusCode: 201, message: "Province created" });
+  const body = req.body as CreateProvinceBody | CreateProvinceBody[];
+  const isList = Array.isArray(body);
+  const provinces = await createProvinces(isList ? body : [body]);
+  sendSuccess(res, isList ? provinces : provinces[0], {
+    statusCode: 201,
+    message: isList ? "Provinces created" : "Province created",
+  });
 };
 
 const editProvince = async (req: Request, res: Response) => {
-  const provinceId = req.params.provinceId as string;
+  const provinceId = Number(req.params.provinceId);
   const data = await updateProvince(provinceId, req.body as UpdateProvinceBody);
   sendSuccess(res, data, { message: "Province updated" });
 };
 
 const removeProvince = async (req: Request, res: Response) => {
-  const provinceId = req.params.provinceId as string;
+  const provinceId = Number(req.params.provinceId);
   await deleteProvince(provinceId);
   sendSuccess(res, null, { message: "Province deleted" });
 };

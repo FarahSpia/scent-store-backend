@@ -24,6 +24,7 @@ export const otpCodeSchema = {body:otpCodeBody};
 export const phoneNumberSchema = {body:phoneNumberBody};        
 export const userIdSchema = {params:userIdParams};
 
+
 export const LoginRequestSchema = {
     body:phoneNumberBody
 }

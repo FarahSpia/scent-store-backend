@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const boolFromString = z.enum(["true", "false"]).transform((v) => v === "true");
 
-const provinceIdParams = z.object({ provinceId: z.string().uuid().refine((v)=> ![":provinceId",""].includes(v),"bad request,please fill feild") });
+const provinceIdParams = z.object({ provinceId: z.coerce.number().int().positive() });
 
 export const listProvinceSchema = {
   query: z.object({
@@ -14,11 +14,17 @@ export const listProvinceSchema = {
   }),
 };
 
+const createProvinceBodySchema = z.object({
+  name: z.string().trim().min(2).max(100),
+  isActive: z.boolean().default(true),
+});
+
 export const createProvinceSchema = {
-  body: z.object({
-    name: z.string().trim().min(2).max(100),
-    isActive: z.boolean().default(true),
-  }),
+  // accept a single province object or an array of provinces (bulk create)
+  body: z.union([
+    createProvinceBodySchema,
+    z.array(createProvinceBodySchema).min(1, "at least one province is required"),
+  ]),
 };
 
 export const updateProvinceSchema = {
@@ -35,5 +41,5 @@ export const updateProvinceSchema = {
 export const provinceIdSchema = { params: provinceIdParams };
 
 export type ListProvinceQuery = z.infer<typeof listProvinceSchema.query>;
-export type CreateProvinceBody = z.infer<typeof createProvinceSchema.body>;
+export type CreateProvinceBody = z.infer<typeof createProvinceBodySchema>;
 export type UpdateProvinceBody = z.infer<typeof updateProvinceSchema.body>;

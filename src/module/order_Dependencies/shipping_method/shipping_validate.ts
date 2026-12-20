@@ -14,13 +14,19 @@ export const listShippingSchema = {
   }),
 };
 
+const createShippingBodySchema = z.object({
+  title: z.string().trim().min(2).max(100),
+  description: z.string().trim().min(1).max(500).optional(),
+  price: z.number().int().min(0),
+  isActive: z.boolean().default(true),
+});
+
 export const createShippingSchema = {
-  body: z.object({
-    title: z.string().trim().min(2).max(100),
-    description: z.string().trim().min(1).max(500).optional(),
-    price: z.number().int().min(0),
-    isActive: z.boolean().default(true),
-  }),
+  // accept a single shipping method object or an array of shipping methods (bulk create)
+  body: z.union([
+    createShippingBodySchema,
+    z.array(createShippingBodySchema).min(1, "at least one shipping method is required"),
+  ]),
 };
 
 export const updateShippingSchema = {
@@ -39,5 +45,5 @@ export const updateShippingSchema = {
 export const shippingIdSchema = { params: shippingIdParams };
 
 export type ListShippingQuery = z.infer<typeof listShippingSchema.query>;
-export type CreateShippingBody = z.infer<typeof createShippingSchema.body>;
+export type CreateShippingBody = z.infer<typeof createShippingBodySchema>;
 export type UpdateShippingBody = z.infer<typeof updateShippingSchema.body>;
