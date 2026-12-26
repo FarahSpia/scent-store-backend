@@ -110,6 +110,7 @@ model User {
   postalCode    String?
 
   favorites      Favorite[]
+  cartItems      Cart[]
   orders         Order[]
   comments       Comment[]
   commentReplies Reply[]
@@ -196,6 +197,7 @@ model ProductVariant {
   isActive       Boolean @default(true)
 
   orderItems     OrderItem[]
+  cartItems      Cart[]
 
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
@@ -301,6 +303,25 @@ model Favorite {
 
   @@id([userId, productId])
   @@index([productId])
+}
+
+model Cart {
+  id        String   @id @default(uuid())
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  variantId String
+  variant   ProductVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  quantity  Int      @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([userId, variantId])
+  @@index([userId])
+  @@index([variantId])
 }
 
 model ShippingMethod {

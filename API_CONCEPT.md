@@ -599,6 +599,89 @@ Response `200`:
 
 ---
 
+## 7.1 Cart — `/cart`
+
+All endpoints require **Auth**. The cart is scoped to the authenticated user. `GET /cart` is cached in Redis (`cart:<userId>`, 300s); every add/edit/delete clears that user's cache.
+
+| Method | Path | Description |
+|---|---|---|
+| GET | `/cart` | Get the current user's cart |
+| POST | `/cart` | Add a product variant to the cart (increments if already present) |
+| PATCH | `/cart/:cartId` | Edit quantity of a cart item |
+| DELETE | `/cart/:cartId` | Remove one item from the cart |
+| DELETE | `/cart` | Clear the whole cart |
+
+### POST `/cart`
+Body:
+```json
+{
+  "productId": "uuid",
+  "variantId": "uuid",
+  "quantity": 2
+}
+```
+- `productId`, `variantId`: UUIDs; the variant must belong to the given product.
+- `quantity`: integer `1..20`, default `1`.
+- The variant and its product must be active.
+- If the variant is already in the cart, `quantity` is added to the existing amount.
+- The resulting total quantity must not exceed variant `stock`.
+
+Response `201`:
+```json
+{
+  "success": true,
+  "message": "Product added to cart",
+  "data": {
+    "id": "cart-item-uuid",
+    "quantity": 2,
+    "variantId": "uuid",
+    "productId": "uuid",
+    "unitPrice": 1000,
+    "lineTotal": 2000,
+    "inStock": true,
+    "variant": { "id": "uuid", "title": "50ml", "sku": "A-50", "volume": "50ml", "price": 1000, "discount": 0, "stock": 5, "isActive": true, "isDefault": true },
+    "product": { "id": "uuid", "title": "Perfume A", "slug": "perfume-a", "shortDescription": "text or null", "isActive": true, "image": { "id": "uuid", "url": "...", "alt": null } }
+  }
+}
+```
+- `unitPrice = variant.price - (variant.discount ?? 0)`; `lineTotal = unitPrice * quantity`.
+- `product.image` is the main image or `null`.
+
+Errors: `400 VALIDATION_ERROR`, `404 VARIANT_NOT_FOUND`, `400 VARIANT_NOT_AVAILABLE`, `409 OUT_OF_STOCK`.
+
+### GET `/cart`
+Response `200`:
+```json
+{
+  "success": true,
+  "data": {
+    "items": [ /* same item shape as POST /cart */ ],
+    "totalItems": 2,
+    "totalQuantity": 3,
+    "subtotal": 5000
+  }
+}
+```
+- `totalItems` is the number of distinct cart lines; `totalQuantity` is the sum of quantities; `subtotal` is the sum of `lineTotal`.
+
+### PATCH `/cart/:cartId`
+- `cartId` is the cart item UUID (from `GET /cart` → `items[].id`).
+- Body: `{ "quantity": 3 }` (integer `1..20`).
+
+Response `200`: `data` is the updated cart item, `message: "Cart item updated"`.
+Errors: `404 CART_ITEM_NOT_FOUND`, `400 VARIANT_NOT_AVAILABLE`, `409 OUT_OF_STOCK`.
+
+### DELETE `/cart/:cartId`
+Response `200`: `{ "success": true, "message": "Product removed from cart", "data": null }`
+Errors: `404 CART_ITEM_NOT_FOUND`.
+
+### DELETE `/cart`
+- Removes every item in the user's cart.
+
+Response `200`: `{ "success": true, "message": "Cart cleared", "data": null }`
+
+---
+
 ## 8. Orders — `/order`
 
 | Method | Path | Auth | Description |
@@ -1216,6 +1299,11 @@ Notes for frontend implementation:
 | POST | `/product/comment/:commentId/dislike` | Auth |
 | POST | `/favorite/:productId` | Auth |
 | GET | `/favorite` | Auth |
+| GET | `/cart` | Auth |
+| POST | `/cart` | Auth |
+| PATCH | `/cart/:cartId` | Auth |
+| DELETE | `/cart/:cartId` | Auth |
+| DELETE | `/cart` | Auth |
 | POST | `/order` | Auth |
 | GET | `/order` | Auth |
 | GET | `/order/all` | Admin |
