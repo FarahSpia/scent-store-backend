@@ -22,7 +22,7 @@ import { city_route } from "./module/order_Dependencies/city/city_route.ts";
 
 const app = express();
 app.set("trust proxy", 1);
-const port = process.env.PORT;
+const port = process.env.PORT || 4000;
 
 //////////////////////security
 app.use(
