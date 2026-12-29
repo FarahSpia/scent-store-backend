@@ -1,21 +1,25 @@
+# syntax=docker/dockerfile:1
+
 # ---------- Build stage ----------
 FROM node:22-bookworm-slim AS builder
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --no-audit --no-fund --prefer-offline
 
 COPY prisma ./prisma
 COPY prisma7.config.ts tsconfig.json ./
+# This layer is cached as long as prisma/schema.prisma and config don't change
+RUN mkdir -p src && ./node_modules/.bin/prisma generate
+
 COPY src ./src
+# package.json "build" runs prisma generate && tsc, so call tsc directly here
+RUN ./node_modules/.bin/tsc
 
-# Generate Prisma client into src/generated/prisma before compiling
-RUN npx prisma generate
-RUN npm run build
-
-# Drop devDependencies from the final node_modules
-RUN npm prune --omit=dev
+RUN --mount=type=cache,target=/root/.npm \
+    npm prune --omit=dev --no-audit --no-fund
 
 
 # ---------- Runtime stage ----------
@@ -25,7 +29,7 @@ WORKDIR /app
 ENV NODE_ENV=production
 
 RUN apt-get update -y \
-  && apt-get install -y --no-install-recommends openssl ca-certificates \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends openssl ca-certificates \
   && rm -rf /var/lib/apt/lists/*
 
 COPY --from=builder /app/node_modules ./node_modules
