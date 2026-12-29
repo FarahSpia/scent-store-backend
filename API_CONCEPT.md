@@ -548,6 +548,57 @@ Response `200`: `{ "success": true, "message": "comment liked" | "like removed",
 
 Response `200`: `{ "success": true, "message": "comment disliked" | "dislike removed", "data": null }`
 
+### GET `/product/comment/good` (Public)
+Returns approved comments (`check: true`) for the landing page.
+
+Query params:
+| Param | Type | Default | Rules |
+|---|---|---|---|
+| `page` | int | `1` | `>= 1` |
+| `limit` | int | `20` | `1..100` |
+| `rate` | int | — | `1..5` |
+| `sort` | string | `"newest"` | `"newest"`, `"oldest"` |
+
+Response `200`: `data` is an array of comments with `user { id, firstName, lastName }`, `product { id, title, slug, images(main) }`, `replies`, plus pagination `meta`.
+
+### GET `/product/comment/admin/all` (Admin)
+Query params:
+| Param | Type | Default | Rules |
+|---|---|---|---|
+| `page` | int | `1` | `>= 1` |
+| `limit` | int | `20` | `1..100` |
+| `check` | `"true"`/`"false"` | — | filter by approved flag |
+| `rate` | int | — | `1..5` |
+| `search` | string | — | matches `content` |
+| `sort` | string | `"newest"` | `"rate_desc"`, `"rate_asc"`, `"newest"`, `"oldest"` |
+
+Response `200`: array of comments (with `user`, `product`, `replies`) plus pagination `meta`.
+
+### GET `/product/comment/admin/product/:productId` (Admin)
+- `productId` UUID.
+- Same filters as `/admin/all` (`check`, `rate`, `search`, `sort`, `page`, `limit`), scoped to one product.
+
+Errors: `404 PRODUCT_NOT_FOUND`.
+
+### POST `/product/comment/:commentId/reply` (Admin)
+Body: `{ "message": "min 1 char" }` (max 1000).
+
+Response `201`: `data` is the created reply with `author { id, firstName, lastName }`, `message: "reply created successfully"`.
+Errors: `404 COMMENT_NOT_FOUND`.
+
+### PATCH `/product/comment/admin/:commentId/check` (Admin)
+Body: `{ "check": true }` or `{ "check": false }` — show/hide comment.
+- New comments default to `check: false`.
+
+Response `200`: `data` is the updated comment, `message: "comment shown" | "comment hidden"`.
+Errors: `404 COMMENT_NOT_FOUND`.
+
+### DELETE `/product/comment/admin/:commentId` (Admin)
+Deletes any comment (and its replies/likes).
+
+Response `200`: `{ "success": true, "message": "comment removed successfully", "data": null }`
+Errors: `404 COMMENT_NOT_FOUND`.
+
 ---
 
 ## 7. Favorites — `/favorite`
@@ -1292,6 +1343,12 @@ Notes for frontend implementation:
 | DELETE | `/category/:categoryId` | Public |
 | POST | `/category/:categoryId/product/:productId` | Public |
 | DELETE | `/category/:categoryId/product/:productId` | Public |
+| GET | `/product/comment/good` | Public |
+| GET | `/product/comment/admin/all` | Admin |
+| GET | `/product/comment/admin/product/:productId` | Admin |
+| POST | `/product/comment/:commentId/reply` | Admin |
+| PATCH | `/product/comment/admin/:commentId/check` | Admin |
+| DELETE | `/product/comment/admin/:commentId` | Admin |
 | POST | `/product/comment` | Auth |
 | PUT | `/product/comment/:commentId` | Auth |
 | DELETE | `/product/comment/:commentId` | Auth |

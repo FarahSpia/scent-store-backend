@@ -462,6 +462,7 @@ model Comment {
   content   String
   like      Int @default(0)
   dislike   Int @default(0)
+  check     Boolean @default(false)
 
 
   replies   Reply[]
